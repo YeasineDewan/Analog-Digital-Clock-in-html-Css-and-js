@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World Clock & Calendar</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #0a0a0f;
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #fff;
+            position: relative;
+        }
+
+        #canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 50px 30px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .header h1 {
+            font-size: 3.5em;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #fff;
+            text-shadow: 0 0 40px rgba(138, 43, 226, 0.5);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            color: #999;
+        }
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(20, 20, 30, 0.8);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 40px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(138, 43, 226, 0.5);
+            box-shadow: 0 12px 40px rgba(138, 43, 226, 0.3);
+        }
+
+        .card-title {
+            font-size: 1.5em;
+            font-weight: 600;
+            margin-bottom: 30px;
+            color: #fff;
+        }
+
+        .timezone-select {
+            margin-bottom: 35px;
+        }
+
+        .timezone-select select {
+            width: 100%;
+            padding: 16px 20px;
+            background: rgba(138, 43, 226, 0.15);
+            border: 1px solid rgba(138, 43, 226, 0.4);
+            border-radius: 14px;
+            color: #fff;
+            font-size: 1.05em;
+            cursor: pointer;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .timezone-select select:hover,
+        .timezone-select select:focus {
+            background: rgba(138, 43, 226, 0.2);
+            border-color: rgba(138, 43, 226, 0.6);
+        }
+
+        .timezone-select select option {
+            background: #1a1a2e;
+            color: #fff;
+            padding: 10px;
+        }
+
+        .clock-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 35px;
+        }
+
+        .analog-clock {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(138, 43, 226, 0.1) 0%, rgba(138, 43, 226, 0.02) 70%);
+            border: 3px solid rgba(138, 43, 226, 0.4);
+            box-shadow: 0 0 60px rgba(138, 43, 226, 0.3),
+                        inset 0 0 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .clock-center {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            background: #8a2be2;
+            border-radius: 50%;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            box-shadow: 0 0 25px rgba(138, 43, 226, 1);
+        }
+
+        .clock-numbers {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .clock-number {
+            position: absolute;
+            font-size: 1.5em;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.9);
+            text-shadow: 0 0 10px rgba(138, 43, 226, 0.5);
+        }
+
+        .clock-ticks {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+        }
+
+        .tick {
+            position: absolute;
+            width: 2px;
+            height: 10px;
+            background: rgba(138, 43, 226, 0.5);
+            left: calc(50% - 1px);
+            top: 8px;
+            transform-origin: 1px 142px;
+        }
+
+        .tick.major {
+            width: 3px;
+            height: 16px;
+            background: rgba(138, 43, 226, 0.8);
+            left: calc(50% - 1.5px);
+        }
+
+        .hand {
+            position: absolute;
+            bottom: 50%;
+            left: 50%;
+            transform-origin: 50% 100%;
+            border-radius: 6px;
+        }
+
+        .hour-hand {
+            width: 8px;
+            height: 75px;
+            background: linear-gradient(to bottom, #8a2be2, #6a1bb2);
+            margin-left: -4px;
+            box-shadow: 0 0 20px rgba(138, 43, 226, 0.8);
+            z-index: 3;
+        }
+
+        .minute-hand {
+            width: 5px;
+            height: 105px;
+            background: linear-gradient(to bottom, #a855f7, #8a2be2);
+            margin-left: -2.5px;
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.8);
+            z-index: 2;
+        }
+
+        .second-hand {
+            width: 3px;
+            height: 120px;
+            background: linear-gradient(to bottom, #ff00ff, #ff66ff);
+            margin-left: -1.5px;
+            box-shadow: 0 0 20px rgba(255, 0, 255, 1);
+            z-index: 1;
+        }
+
+        .digital-display {
+            text-align: center;
+        }
+
+        .digital-time {
+            font-size: 3.5em;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            color: #fff;
+            text-shadow: 0 0 30px rgba(138, 43, 226, 0.8);
+            letter-spacing: 8px;
+        }
+
+        .digital-date {
+            font-size: 1.3em;
+            color: #aaa;
+            margin-top: 12px;
+            font-weight: 500;
+        }
+
+        .time-info {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 1px solid rgba(138, 43, 226, 0.3);
+        }
+
+        .info-box {
+            text-align: center;
+            padding: 18px;
+            background: rgba(138, 43, 226, 0.15);
+            border-radius: 12px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+        }
+
+        .info-label {
+            font-size: 0.9em;
+            color: #999;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+        }
+
+        .info-value {
+            font-size: 1.5em;
+            font-weight: 700;
+            color: #a855f7;
+        }
+
+        .world-times {
+            display: grid;
+            gap: 14px;
+        }
+
+        .world-time-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            background: rgba(138, 43, 226, 0.1);
+            border-radius: 14px;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .world-time-item:hover {
+            background: rgba(138, 43, 226, 0.2);
+            border-color: rgba(138, 43, 226, 0.5);
+            transform: translateX(8px);
+        }
+
+        .world-time-item.active {
+            background: rgba(138, 43, 226, 0.3);
+            border-color: rgba(138, 43, 226, 0.7);
+            box-shadow: 0 4px 20px rgba(138, 43, 226, 0.4);
+        }
+
+        .world-time-city {
+            font-size: 1.15em;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .world-time-time {
+            font-size: 1.3em;
+            font-weight: 700;
+            font-family: 'Courier New', monospace;
+            color: #a855f7;
+        }
+
+        .calendar-card {
+            grid-column: 1 / -1;
+        }
+
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .calendar-month {
+            font-size: 2em;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 0 0 20px rgba(138, 43, 226, 0.4);
+        }
+
+        .calendar-nav {
+            display: flex;
+            gap: 12px;
+        }
+
+        .calendar-nav button {
+            min-width: 50px;
+            height: 50px;
+            padding: 0 20px;
+            background: rgba(138, 43, 226, 0.2);
+            border: 1px solid rgba(138, 43, 226, 0.4);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .calendar-nav button:hover {
+            background: rgba(138, 43, 226, 0.4);
+            border-color: rgba(138, 43, 226, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 12px;
+        }
+
+        .calendar-day-name {
+            text-align: center;
+            padding: 18px;
+            font-weight: 700;
+            color: #a855f7;
+            font-size: 1em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .calendar-date {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(138, 43, 226, 0.1);
+            border: 1px solid rgba(138, 43, 226, 0.2);
+            border-radius: 14px;
+            color: #fff;
+            font-weight: 600;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .calendar-date:hover {
+            background: rgba(138, 43, 226, 0.25);
+            border-color: rgba(138, 43, 226, 0.5);
+            transform: scale(1.08);
+            box-shadow: 0 4px 15px rgba(138, 43, 226, 0.3);
+        }
+
+        .calendar-date.today {
+            background: linear-gradient(135deg, #8a2be2, #a855f7);
+            border-color: transparent;
+            box-shadow: 0 6px 25px rgba(138, 43, 226, 0.6);
+            font-weight: 700;
+        }
+
+        .calendar-date.other-month {
+            color: #444;
+            background: rgba(138, 43, 226, 0.03);
+            border-color: rgba(138, 43, 226, 0.1);
+        }
+
+        .calendar-date.other-month:hover {
+            background: rgba(138, 43, 226, 0.08);
+            transform: scale(1.03);
+        }
+
+        .calendar-date.has-note::after {
+            content: '📝';
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            font-size: 0.6em;
+            opacity: 0.8;
+        }
+
+        .notes-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .notes-modal.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .notes-modal-content {
+            background: rgba(20, 20, 30, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 24px;
+            padding: 40px;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            transform: scale(0.9);
+            transition: transform 0.3s ease;
+        }
+
+        .notes-modal.active .notes-modal-content {
+            transform: scale(1);
+        }
+
+        .notes-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .notes-modal-title {
+            font-size: 1.5em;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .notes-modal-close {
+            background: none;
+            border: none;
+            color: #999;
+            font-size: 2em;
+            cursor: pointer;
+            padding: 0;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: all 0.3s;
+        }
+
+        .notes-modal-close:hover {
+            background: rgba(138, 43, 226, 0.2);
+            color: #fff;
+        }
+
+        .notes-textarea {
+            width: 100%;
+            min-height: 150px;
+            padding: 20px;
+            background: rgba(138, 43, 226, 0.1);
+            border: 1px solid rgba(138, 43, 226, 0.3);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .notes-textarea:focus {
+            background: rgba(138, 43, 226, 0.15);
+            border-color: rgba(138, 43, 226, 0.6);
+            box-shadow: 0 0 20px rgba(138, 43, 226, 0.3);
+        }
+
+        .notes-textarea::placeholder {
+            color: #999;
+        }
+
+        .notes-actions {
+            display: flex;
+            gap: 15px;
+            margin-top: 30px;
+            justify-content: flex-end;
+        }
+
+        .notes-btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .notes-btn.save {
+            background: linear-gradient(135deg, #8a2be2, #a855f7);
+            color: #fff;
+        }
+
+        .notes-btn.save:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(138, 43, 226, 0.4);
+        }
+
+        .notes-btn.delete {
+            background: rgba(220, 53, 69, 0.2);
+            color: #ff6b7d;
+            border: 1px solid rgba(220, 53, 69, 0.3);
+        }
+
+        .notes-btn.delete:hover {
+            background: rgba(220, 53, 69, 0.3);
+            border-color: rgba(220, 53, 69, 0.5);
+        }
+
+        @media (max-width: 1200px) {
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .calendar-card {
+                grid-column: 1;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 30px 20px;
+            }
+
+            .header h1 {
+                font-size: 2.5em;
+            }
+
+            .analog-clock {
+                width: 250px;
+                height: 250px;
+            }
+
+            .tick {
+                transform-origin: 1px 117px;
+            }
+
+            .digital-time {
+                font-size: 2.5em;
+                letter-spacing: 4px;
+            }
+
+            .card {
+                padding: 30px;
+            }
+
+            .time-info {
+                grid-template-columns: 1fr;
+            }
+
+            .calendar-grid {
+                gap: 8px;
+            }
+
+            .calendar-day-name,
+            .calendar-date {
+                font-size: 0.9em;
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <div class="container">
+        <div class="header">
+            <h1>⏰ World Clock</h1>
+            <p>Track time across different timezones</p>
+        </div>
+
+        <div class="content-grid">
+            <div class="card">
+                <div class="card-title">Current Time</div>
+                
+                <div class="timezone-select">
+                    <select id="timezoneSelect">
+                        <option value="UTC">UTC - Universal Time</option>
+                        <option value="America/New_York">New York - Eastern Time</option>
+                        <option value="America/Los_Angeles">Los Angeles - Pacific Time</option>
+                        <option value="America/Chicago">Chicago - Central Time</option>
+                        <option value="Europe/London">London - GMT</option>
+                        <option value="Europe/Paris">Paris - Central European</option>
+                        <option value="Asia/Tokyo">Tokyo - Japan Time</option>
+                        <option value="Asia/Dubai">Dubai - Gulf Time</option>
+                        <option value="Asia/Dhaka" selected>Dhaka - Bangladesh Time</option>
+                        <option value="Asia/Shanghai">Shanghai - China Time</option>
+                        <option value="Australia/Sydney">Sydney - Australian Time</option>
+                    </select>
+                </div>
+
+                <div class="clock-wrapper">
+                    <div class="analog-clock">
+                        <div class="clock-ticks" id="clockTicks"></div>
+                        <div class="clock-numbers" id="clockNumbers"></div>
+                        <div class="hand hour-hand" id="hourHand"></div>
+                        <div class="hand minute-hand" id="minuteHand"></div>
+                        <div class="hand second-hand" id="secondHand"></div>
+                        <div class="clock-center"></div>
+                    </div>
+
+                    <div class="digital-display">
+                        <div class="digital-time" id="digitalTime">00:00:00</div>
+                        <div class="digital-date" id="digitalDate">Loading...</div>
+                    </div>
+                </div>
+
+                <div class="time-info">
+                    <div class="info-box">
+                        <div class="info-label">UTC</div>
+                        <div class="info-value" id="utcOffset">+6:00</div>
+                    </div>
+                    <div class="info-box">
+                        <div class="info-label">Week</div>
+                        <div class="info-value" id="weekNum">44</div>
+                    </div>
+                    <div class="info-box">
+                        <div class="info-label">Day</div>
+                        <div class="info-value" id="dayNum">302</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">World Timezones</div>
+                <div class="world-times" id="worldTimes"></div>
+            </div>
+
+            <div class="card calendar-card">
+                <div class="calendar-header">
+                    <div class="calendar-month" id="calendarMonth">October 2025</div>
+                    <div class="calendar-nav">
+                        <button id="prevMonth">‹</button>
+                        <button id="todayBtn">Today</button>
+                        <button id="nextMonth">›</button>
+                    </div>
+                </div>
+                <div class="calendar-grid" id="calendarGrid"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Interactive canvas background
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        const particles = [];
+        const maxParticles = 100;
+        const mouse = { x: null, y: null, radius: 150 };
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 0.8;
+                this.vy = (Math.random() - 0.5) * 0.8;
+                this.size = Math.random() * 2.5 + 1;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+
+                if (mouse.x !== null && mouse.y !== null) {
+                    const dx = mouse.x - this.x;
+                    const dy = mouse.y - this.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < mouse.radius) {
+                        const force = (mouse.radius - distance) / mouse.radius;
+                        const angle = Math.atan2(dy, dx);
+                        this.vx -= Math.cos(angle) * force * 0.5;
+                        this.vy -= Math.sin(angle) * force * 0.5;
+                    }
+                }
+
+                const speed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+                if (speed > 3) {
+                    this.vx = (this.vx / speed) * 3;
+                    this.vy = (this.vy / speed) * 3;
+                }
+            }
+
+            draw() {
+                ctx.fillStyle = 'rgba(138, 43, 226, 0.8)';
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = 'rgba(138, 43, 226, 0.8)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+
+        for (let i = 0; i < maxParticles; i++) {
+            particles.push(new Particle());
+        }
+
+        function connectParticles() {
+            for (let i = 0; i < particles.length; i++) {
+                for (let j = i + 1; j < particles.length; j++) {
+                    const dx = particles[i].x - particles[j].x;
+                    const dy = particles[i].y - particles[j].y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < 120) {
+                        const opacity = (1 - distance / 120) * 0.5;
+                        ctx.strokeStyle = `rgba(138, 43, 226, ${opacity})`;
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            particles.forEach(particle => {
+                particle.update();
+                particle.draw();
+            });
+            
+            connectParticles();
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.clientX;
+            mouse.y = e.clientY;
+        });
+
+        window.addEventListener('mouseleave', () => {
+            mouse.x = null;
+            mouse.y = null;
+        });
+
+        animate();
+
+        // Clock functionality
+        let currentTimezone = 'Asia/Dhaka';
+        let currentMonth = new Date().getMonth();
+        let currentYear = new Date().getFullYear();
+        let calendarNotes = JSON.parse(localStorage.getItem('calendarNotes') || '{}');
+
+        const worldTimezones = [
+            { city: 'New York', timezone: 'America/New_York' },
+            { city: 'London', timezone: 'Europe/London' },
+            { city: 'Paris', timezone: 'Europe/Paris' },
+            { city: 'Tokyo', timezone: 'Asia/Tokyo' },
+            { city: 'Dubai', timezone: 'Asia/Dubai' },
+            { city: 'Sydney', timezone: 'Australia/Sydney' },
+            { city: 'Toronto', timezone: 'America/Toronto' },
+            { city: 'Riyadh', timezone: 'Asia/Riyadh' }
+        ];
+
+        function initClock() {
+            const ticksContainer = document.getElementById('clockTicks');
+            for (let i = 0; i < 60; i++) {
+                const tick = document.createElement('div');
+                tick.className = i % 5 === 0 ? 'tick major' : 'tick';
+                tick.style.transform = `rotate(${i * 6}deg)`;
+                ticksContainer.appendChild(tick);
+            }
+
+            const numbersContainer = document.getElementById('clockNumbers');
+            const radius = 110;
+            for (let i = 1; i <= 12; i++) {
+                const angle = (i * 30 - 90) * Math.PI / 180;
+                const x = 150 + radius * Math.cos(angle);
+                const y = 150 + radius * Math.sin(angle);
+                
+                const num = document.createElement('div');
+                num.className = 'clock-number';
+                num.textContent = i;
+                num.style.left = x + 'px';
+                num.style.top = y + 'px';
+                num.style.transform = 'translate(-50%, -50%)';
+                numbersContainer.appendChild(num);
+            }
+        }
+
+        function getWeekNumber(date) {
+            const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+            const dayNum = d.getUTCDay() || 7;
+            d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+            return Math.ceil((((d - yearStart) / 86400000) + 1)/7);
+        }
+
+        function getDayOfYear(date) {
+            const start = new Date(date.getFullYear(), 0, 0);
+            const diff = date - start;
+            const oneDay = 1000 * 60 * 60 * 24;
+            return Math.floor(diff / oneDay);
+        }
+
+        function updateClock() {
+            const now = new Date();
+            const localTime = new Date(now.toLocaleString('en-US', { timeZone: currentTimezone }));
+
+            const hours = localTime.getHours();
+            const minutes = localTime.getMinutes();
+            const seconds = localTime.getSeconds();
+
+            const hourDeg = (hours % 12) * 30 + minutes * 0.5;
+            const minuteDeg = minutes * 6 + seconds * 0.1;
+            const secondDeg = seconds * 6;
+
+            document.getElementById('hourHand').style.transform = `rotate(${hourDeg}deg)`;
+            document.getElementById('minuteHand').style.transform = `rotate(${minuteDeg}deg)`;
+            document.getElementById('secondHand').style.transform = `rotate(${secondDeg}deg)`;
+
+            const timeString = localTime.toLocaleTimeString('en-US', { hour12: false });
+            document.getElementById('digitalTime').textContent = timeString;
+
+            const dateString = localTime.toLocaleDateString('en-US', { 
+                weekday: 'long', 
+                year: 'numeric', 
+                month: 'long', 
+                day: 'numeric' 
+            });
+            document.getElementById('digitalDate').textContent = dateString;
+
+            const offset = -localTime.getTimezoneOffset() / 60;
+            document.getElementById('utcOffset').textContent = offset >= 0 ? `+${offset}:00` : `${offset}:00`;
+            document.getElementById('weekNum').textContent = getWeekNumber(localTime);
+            document.getElementById('dayNum').textContent = getDayOfYear(localTime);
+        }
+
+        function updateWorldTimes() {
+            const container = document.getElementById('worldTimes');
+            container.innerHTML = '';
+
+            worldTimezones.forEach(tz => {
+                const now = new Date();
+                const time = new Date(now.toLocaleString('en-US', { timeZone: tz.timezone }));
+                const timeString = time.toLocaleTimeString('en-US', { 
+                    hour12: false, 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+
+                const item = document.createElement('div');
+                item.className = 'world-time-item' + (tz.timezone === currentTimezone ? ' active' : '');
+                item.innerHTML = `
+                    <div class="world-time-city">${tz.city}</div>
+                    <div class="world-time-time">${timeString}</div>
+                `;
+                item.onclick = () => {
+                    currentTimezone = tz.timezone;
+                    document.getElementById('timezoneSelect').value = tz.timezone;
+                    updateClock();
+                    updateWorldTimes();
+                };
+                container.appendChild(item);
+            });
+        }
+
+        function renderCalendar(month, year) {
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+
+            const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'];
+            document.getElementById('calendarMonth').textContent = `${monthNames[month]} ${year}`;
+
+            const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            days.forEach(day => {
+                const el = document.createElement('div');
+                el.className = 'calendar-day-name';
+                el.textContent = day;
+                grid.appendChild(el);
+            });
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const prevMonthDays = new Date(year, month, 0).getDate();
+
+            const today = new Date();
+            const isCurrentMonth = today.getMonth() === month && today.getFullYear() === year;
+
+            for (let i = firstDay; i > 0; i--) {
+                const el = document.createElement('div');
+                el.className = 'calendar-date other-month';
+                el.textContent = prevMonthDays - i + 1;
+                grid.appendChild(el);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const el = document.createElement('div');
+                el.className = 'calendar-date';
+                const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                if (calendarNotes[dateKey]) {
+                    el.classList.add('has-note');
+                }
+                if (isCurrentMonth && day === today.getDate()) {
+                    el.classList.add('today');
+                }
+                el.textContent = day;
+                el.addEventListener('click', () => openNotesModal(dateKey, day, monthNames[month], year));
+                grid.appendChild(el);
+            }
+
+            const totalCells = firstDay + daysInMonth;
+            const remainingCells = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+
+            for (let day = 1; day <= remainingCells; day++) {
+                const el = document.createElement('div');
+                el.className = 'calendar-date other-month';
+                el.textContent = day;
+                grid.appendChild(el);
+            }
+        }
+
+        document.getElementById('timezoneSelect').addEventListener('change', (e) => {
+            currentTimezone = e.target.value;
+            updateClock();
+            updateWorldTimes();
+        });
+
+        document.getElementById('prevMonth').addEventListener('click', () => {
+            currentMonth--;
+            if (currentMonth < 0) {
+                currentMonth = 11;
+                currentYear--;
+            }
+            renderCalendar(currentMonth, currentYear);
+        });
+
+        document.getElementById('nextMonth').addEventListener('click', () => {
+            currentMonth++;
+            if (currentMonth > 11) {
+                currentMonth = 0;
+                currentYear++;
+            }
+            renderCalendar(currentMonth, currentYear);
+        });
+
+        document.getElementById('todayBtn').addEventListener('click', () => {
+            const today = new Date();
+            currentMonth = today.getMonth();
+            currentYear = today.getFullYear();
+            renderCalendar(currentMonth, currentYear);
+        });
+
+        function openNotesModal(dateKey, day, monthName, year) {
+            const modal = document.createElement('div');
+            modal.className = 'notes-modal';
+            modal.innerHTML = `
+                <div class="notes-modal-content">
+                    <div class="notes-modal-header">
+                        <div class="notes-modal-title">Notes for ${monthName} ${day}, ${year}</div>
+                        <button class="notes-modal-close">&times;</button>
+                    </div>
+                    <textarea class="notes-textarea" placeholder="Add your notes here...">${calendarNotes[dateKey] || ''}</textarea>
+                    <div class="notes-actions">
+                        <button class="notes-btn delete">Delete</button>
+                        <button class="notes-btn save">Save</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            setTimeout(() => modal.classList.add('active'), 10);
+
+            const textarea = modal.querySelector('.notes-textarea');
+            const saveBtn = modal.querySelector('.notes-btn.save');
+            const deleteBtn = modal.querySelector('.notes-btn.delete');
+            const closeBtn = modal.querySelector('.notes-modal-close');
+
+            const closeModal = () => {
+                modal.classList.remove('active');
+                setTimeout(() => modal.remove(), 300);
+            };
+
+            saveBtn.addEventListener('click', () => {
+                calendarNotes[dateKey] = textarea.value.trim();
+                localStorage.setItem('calendarNotes', JSON.stringify(calendarNotes));
+                renderCalendar(currentMonth, currentYear);
+                closeModal();
+            });
+
+            deleteBtn.addEventListener('click', () => {
+                if (confirm('Are you sure you want to delete this note?')) {
+                    delete calendarNotes[dateKey];
+                    localStorage.setItem('calendarNotes', JSON.stringify(calendarNotes));
+                    renderCalendar(currentMonth, currentYear);
+                    closeModal();
+                }
+            });
+
+            closeBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal();
+            });
+        }
+
+        initClock();
+        renderCalendar(currentMonth, currentYear);
+        updateClock();
+        updateWorldTimes();
+        setInterval(updateClock, 1000);
+        setInterval(updateWorldTimes, 30000);
+    </script>
+</body>
+</html>
